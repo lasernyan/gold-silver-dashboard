@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0a0a0f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Gold & Silver Real-time Trading Dashboard with price history tracking">
+  <title>Gold & Silver Trading Dashboard</title>
+  <link rel="manifest" href="manifest.json">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box
+    }
+
+    :root {
+      --bg: #0a0a0f;
+      --bg2: #12121a;
+      --bg3: #1a1a26;
+      --bg4: #22223a;
+      --gold: #ffd700;
+      --gold2: #ffb800;
+      --gold-dim: rgba(255, 215, 0, .15);
+      --silver: #c0c0c0;
+      --silver2: #e8e8e8;
+      --silver-dim: rgba(192, 192, 192, .12);
+      --green: #00e676;
+      --red: #ff5252;
+      --blue: #448aff;
+      --purple: #b388ff;
+      --text: #e8e8f0;
+      --text2: #9999aa;
+      --text3: #666680;
+      --glass: rgba(255, 255, 255, .04);
+      --border: rgba(255, 255, 255, .06);
+      --radius: 16px;
+      --shadow: 0 8px 32px rgba(0, 0, 0, .4);
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 16px
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      padding: 30px 16px 20px;
+      position: relative
+    }
+
+    .header::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 120px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent)
+    }
+
+    .header h1 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--gold), var(--gold2), var(--silver));
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -.5px
+    }
+
+    .header .date {
+      color: var(--text2);
+      font-size: .78rem;
+      margin-top: 4px;
+      font-weight: 300
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin: 16px 0
+    }
+
+    .btn {
+      padding: 10px 20px;
+      border-radius: 12px;
+      font-size: .8rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--glass);
+      color: var(--text);
+      transition: all .2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px)
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, .15)
+    }
+
+    .btn:active {
+      transform: scale(.97)
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, rgba(255, 215, 0, .2), rgba(255, 184, 0, .1));
+      border-color: rgba(255, 215, 0, .3);
+      color: var(--gold)
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, rgba(255, 215, 0, .3), rgba(255, 184, 0, .2))
+    }
+
+    .btn-danger {
+      border-color: rgba(255, 82, 82, .3);
+      color: var(--red)
+    }
+
+    .btn .spinner {
+      display: none;
+      width: 14px;
+      height: 14px;
+      border: 2px solid transparent;
+      border-top-color: var(--gold);
+      border-radius: 50%;
+      animation: spin .6s linear infinite
+    }
+
+    .btn.loading .spinner {
+      display: inline-block
+    }
+
+    .btn.loading .btn-text {
+      opacity: .5
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg)
+      }
+    }
+
+    /* Status bar */
+    .status-bar {
+      text-align: center;
+      font-size: .72rem;
+      color: var(--text3);
+      margin: 4px 0 16px;
+      min-height: 18px
+    }
+
+    .status-bar.success {
+      color: var(--green)
+    }
+
+    .status-bar.error {
+      color: var(--red)
+    }
+
+    /* Cards grid */
+    .grid {
+      display: grid;
+      gap: 16px;
+      margin: 20px 0
+    }
+
+    .grid-3 {
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr))
+    }
+
+    .grid-2 {
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr))
+    }
+
+    .card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: var(--shadow);
+      transition: transform .3s, border-color .3s;
+      position: relative;
+      overflow: hidden
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, .12)
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .1), transparent)
+    }
+
+    .card-title {
+      font-size: .72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block
+    }
+
+    .dot-gold {
+      background: var(--gold);
+      box-shadow: 0 0 8px var(--gold)
+    }
+
+    .dot-silver {
+      background: var(--silver);
+      box-shadow: 0 0 8px var(--silver)
+    }
+
+    .dot-green {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green)
+    }
+
+    .dot-red {
+      background: var(--red);
+      box-shadow: 0 0 8px var(--red)
+    }
+
+    .dot-blue {
+      background: var(--blue);
+      box-shadow: 0 0 8px var(--blue)
+    }
+
+    /* Price cards */
+    .price-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin: 16px 0
+    }
+
+    .price-card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      text-align: center;
+      position: relative;
+      overflow: hidden
+    }
+
+    .price-card.gold-accent {
+      border-color: rgba(255, 215, 0, .2)
+    }
+
+    .price-card.gold-accent::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle, rgba(255, 215, 0, .04) 0%, transparent 60%);
+      pointer-events: none
+    }
+
+    .price-card.silver-accent {
+      border-color: rgba(192, 192, 192, .2)
+    }
+
+    .price-card.silver-accent::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle, rgba(192, 192, 192, .04) 0%, transparent 60%);
+      pointer-events: none
+    }
+
+    .price-label {
+      font-size: .65rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--text2);
+      font-weight: 600
+    }
+
+    .price-value {
+      font-size: 2rem;
+      font-weight: 800;
+      margin: 6px 0;
+      transition: all .3s
+    }
+
+    .price-gold {
+      color: var(--gold)
+    }
+
+    .price-silver {
+      color: var(--silver2)
+    }
+
+    .price-ratio {
+      color: var(--blue)
+    }
+
+    .price-change {
+      font-size: .8rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 20px
+    }
+
+    .price-change.up {
+      color: var(--green);
+      background: rgba(0, 230, 118, .1)
+    }
+
+    .price-change.down {
+      color: var(--red);
+      background: rgba(255, 82, 82, .1)
+    }
+
+    .price-sub {
+      font-size: .7rem;
+      color: var(--text3);
+      margin-top: 6px
+    }
+
+    /* Section headers */
+    .section-header {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin: 30px 0 6px;
+      padding-left: 14px;
+      border-left: 3px solid var(--gold);
+      display: flex;
+      align-items: center;
+      gap: 10px
+    }
+
+    .section-sub {
+      color: var(--text2);
+      font-size: .75rem;
+      margin: 0 0 14px 17px
+    }
+
+    /* Chart */
+    .chart-wrap {
+      position: relative;
+      height: 220px;
+      margin-top: 8px
+    }
+
+    /* Scenario cards */
+    .scenario {
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 14px
+    }
+
+    .scenario.long-s {
+      background: linear-gradient(135deg, rgba(0, 230, 118, .06), rgba(0, 230, 118, .02));
+      border: 1px solid rgba(0, 230, 118, .15)
+    }
+
+    .scenario.short-s {
+      background: linear-gradient(135deg, rgba(255, 82, 82, .06), rgba(255, 82, 82, .02));
+      border: 1px solid rgba(255, 82, 82, .15)
+    }
+
+    .scenario-title {
+      font-size: .9rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap
+    }
+
+    .scenario-tag {
+      font-size: .55rem;
+      padding: 3px 8px;
+      border-radius: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .5px
+    }
+
+    .tag-main {
+      background: var(--green);
+      color: #000
+    }
+
+    .tag-sub {
+      background: var(--text3);
+      color: #fff
+    }
+
+    .entry-box {
+      background: rgba(255, 255, 255, .03);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin: 8px 0;
+      font-size: .78rem;
+      font-family: 'Inter', monospace;
+      border-left: 3px solid var(--blue)
+    }
+
+    .tp-sl-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 8px
+    }
+
+    .tp-item,
+    .sl-item {
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: .75rem;
+      font-weight: 500
+    }
+
+    .tp-item {
+      background: rgba(0, 230, 118, .06);
+      border: 1px solid rgba(0, 230, 118, .1);
+      color: var(--green)
+    }
+
+    .sl-item {
+      background: rgba(255, 82, 82, .06);
+      border: 1px solid rgba(255, 82, 82, .1);
+      color: var(--red)
+    }
+
+    .rr-badge {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: .7rem;
+      padding: 3px 10px;
+      border-radius: 8px;
+      background: rgba(179, 136, 255, .1);
+      color: var(--purple);
+      border: 1px solid rgba(179, 136, 255, .15);
+      font-weight: 600
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 14px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch
+    }
+
+    .tab {
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: .75rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--bg3);
+      color: var(--text2);
+      border: 1px solid transparent;
+      transition: all .2s;
+      white-space: nowrap
+    }
+
+    .tab.active {
+      background: var(--gold-dim);
+      color: var(--gold);
+      border-color: rgba(255, 215, 0, .2)
+    }
+
+    .tab:hover:not(.active) {
+      background: var(--bg4)
+    }
+
+    .tab-content {
+      display: none
+    }
+
+    .tab-content.active {
+      display: block
+    }
+
+    /* Data table */
+    .data-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+      margin: 12px 0
+    }
+
+    .stat-item {
+      background: var(--bg3);
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: center
+    }
+
+    .stat-label {
+      font-size: .6rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text3);
+      margin-bottom: 4px
+    }
+
+    .stat-val {
+      font-size: 1.1rem;
+      font-weight: 700
+    }
+
+    /* History table */
+    .history-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0 4px;
+      margin-top: 12px
+    }
+
+    .history-table th {
+      font-size: .6rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text3);
+      text-align: left;
+      padding: 6px 10px;
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      background: var(--bg)
+    }
+
+    .history-table td {
+      padding: 8px 10px;
+      background: var(--bg3);
+      font-size: .78rem
+    }
+
+    .history-table tr td:first-child {
+      border-radius: 8px 0 0 8px
+    }
+
+    .history-table tr td:last-child {
+      border-radius: 0 8px 8px 0
+    }
+
+    .history-scroll {
+      max-height: 300px;
+      overflow-y: auto;
+      border-radius: 12px
+    }
+
+    /* Risk & Monitor */
+    .risk-list {
+      list-style: none
+    }
+
+    .risk-list li {
+      padding: 8px 14px;
+      margin-bottom: 6px;
+      border-radius: 10px;
+      font-size: .8rem;
+      background: var(--bg3);
+      border-left: 3px solid var(--gold);
+      display: flex;
+      align-items: flex-start;
+      gap: 8px
+    }
+
+    .risk-list .icon {
+      font-size: 1rem;
+      flex-shrink: 0
+    }
+
+    .monitor-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 8px
+    }
+
+    .monitor-item {
+      background: var(--bg3);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: .75rem;
+      display: flex;
+      align-items: center;
+      gap: 8px
+    }
+
+    .monitor-icon {
+      font-size: 1rem;
+      flex-shrink: 0
+    }
+
+    /* Analyst table */
+    .analyst-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0 4px
+    }
+
+    .analyst-table th {
+      font-size: .6rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text3);
+      text-align: left;
+      padding: 6px 10px;
+      font-weight: 600
+    }
+
+    .analyst-table td {
+      padding: 8px 10px;
+      background: var(--bg3);
+      font-size: .8rem
+    }
+
+    .analyst-table tr td:first-child {
+      border-radius: 8px 0 0 8px;
+      font-weight: 600
+    }
+
+    .analyst-table tr td:last-child {
+      border-radius: 0 8px 8px 0
+    }
+
+    /* Range bar */
+    .range-bar {
+      height: 6px;
+      border-radius: 3px;
+      background: var(--bg4);
+      position: relative;
+      margin: 4px 0
+    }
+
+    .range-fill {
+      height: 100%;
+      border-radius: 3px;
+      position: absolute;
+      left: 0;
+      top: 0
+    }
+
+    .range-gold {
+      background: linear-gradient(90deg, var(--gold2), var(--gold))
+    }
+
+    .range-silver {
+      background: linear-gradient(90deg, var(--silver), var(--silver2))
+    }
+
+    .range-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: .6rem;
+      color: var(--text3)
+    }
+
+    /* Timeline */
+    .timeline {
+      position: relative;
+      padding-left: 24px
+    }
+
+    .timeline::before {
+      content: '';
+      position: absolute;
+      left: 7px;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: linear-gradient(var(--gold), var(--silver))
+    }
+
+    .tl-item {
+      position: relative;
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      background: var(--bg3);
+      border-radius: 12px;
+      font-size: .8rem
+    }
+
+    .tl-item::before {
+      content: '';
+      position: absolute;
+      left: -21px;
+      top: 15px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 2px solid var(--bg)
+    }
+
+    .tl-date {
+      font-size: .65rem;
+      font-weight: 700;
+      color: var(--gold);
+      margin-bottom: 3px
+    }
+
+    /* Alert banner */
+    .alert-banner {
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin: 12px 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: .82rem
+    }
+
+    .alert-danger {
+      background: linear-gradient(135deg, rgba(255, 82, 82, .1), rgba(255, 82, 82, .05));
+      border: 1px solid rgba(255, 82, 82, .25)
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 30px 16px;
+      color: var(--text3);
+      font-size: .68rem;
+      border-top: 1px solid var(--border);
+      margin-top: 40px
+    }
+
+    /* Animations */
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(20px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+
+    .fade-in {
+      animation: fadeUp .6s ease both
+    }
+
+    .delay-1 {
+      animation-delay: .1s
+    }
+
+    .delay-2 {
+      animation-delay: .2s
+    }
+
+    .delay-3 {
+      animation-delay: .3s
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: .5
+      }
+    }
+
+    .pulse {
+      animation: pulse 1.5s ease-in-out infinite
+    }
+
+    /* Responsive */
+    @media(max-width:768px) {
+      .container {
+        padding: 10px
+      }
+
+      .header h1 {
+        font-size: 1.4rem
+      }
+
+      .header {
+        padding: 20px 10px 16px
+      }
+
+      .price-value {
+        font-size: 1.6rem
+      }
+
+      .grid-2 {
+        grid-template-columns: 1fr
+      }
+
+      .grid-3 {
+        grid-template-columns: 1fr
+      }
+
+      .tp-sl-grid {
+        grid-template-columns: 1fr
+      }
+
+      .price-cards {
+        grid-template-columns: 1fr
+      }
+
+      .section-header {
+        font-size: 1rem
+      }
+
+      .toolbar {
+        gap: 6px
+      }
+
+      .btn {
+        padding: 8px 14px;
+        font-size: .75rem
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+    <!-- Header -->
+    <div class="header fade-in">
+      <h1>⚡ Gold & Silver Dashboard</h1>
+      <div class="date" id="headerDate">読み込み中...</div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar fade-in">
+      <button class="btn btn-primary" id="refreshBtn" onclick="fetchPrices()">
+        <span class="spinner"></span>
+        <span class="btn-text">🔄 価格更新</span>
+      </button>
+      <button class="btn" onclick="exportCSV()">📥 CSV</button>
+      <button class="btn" onclick="exportJSON()">📥 JSON</button>
+      <button class="btn btn-danger" onclick="confirmClear()">🗑️ データ消去</button>
+    </div>
+    <div class="status-bar" id="statusBar">起動中...</div>
+
+    <!-- Price Cards -->
+    <div class="price-cards" id="priceCards">
+      <div class="price-card gold-accent fade-in delay-1">
+        <div class="price-label">XAU/USD — Gold</div>
+        <div class="price-value price-gold" id="goldPrice">--</div>
+        <div class="price-change" id="goldChange">-- (--)</div>
+        <div class="price-sub" id="goldSub">データ取得中</div>
+      </div>
+      <div class="price-card silver-accent fade-in delay-2">
+        <div class="price-label">XAG/USD — Silver</div>
+        <div class="price-value price-silver" id="silverPrice">--</div>
+        <div class="price-change" id="silverChange">-- (--)</div>
+        <div class="price-sub" id="silverSub">データ取得中</div>
+      </div>
+      <div class="price-card fade-in delay-3">
+        <div class="price-label">Gold / Silver Ratio</div>
+        <div class="price-value price-ratio" id="ratioValue">--</div>
+        <div class="price-change" id="ratioChange" style="color:var(--text2);background:var(--bg3)">平均 60-70:1</div>
+        <div class="price-sub" id="ratioSub">--</div>
+      </div>
+    </div>
+
+    <!-- Price History Chart -->
+    <h2 class="section-header fade-in"><span class="dot dot-gold"></span>蓄積データ<span
+        style="font-size:.7rem;color:var(--text3);font-weight:400" id="dataCount"></span></h2>
+    <p class="section-sub">更新ごとに価格を記録。バックテスト用にCSV/JSONエクスポート可能</p>
+    <div class="grid grid-2 fade-in">
+      <div class="card">
+        <div class="card-title"><span class="dot dot-gold"></span>Gold 価格推移</div>
+        <div class="chart-wrap"><canvas id="goldHistChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot dot-silver"></span>Silver 価格推移</div>
+        <div class="chart-wrap"><canvas id="silverHistChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Data Stats -->
+    <div class="data-stats fade-in">
+      <div class="stat-item">
+        <div class="stat-label">蓄積件数</div>
+        <div class="stat-val" id="statCount">0</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">Gold 最高値</div>
+        <div class="stat-val" id="statGoldHigh">--</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">Gold 最安値</div>
+        <div class="stat-val" id="statGoldLow">--</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">Silver 最高値</div>
+        <div class="stat-val" id="statSilverHigh">--</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">Silver 最安値</div>
+        <div class="stat-val" id="statSilverLow">--</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">Ratio 平均</div>
+        <div class="stat-val" id="statRatioAvg">--</div>
+      </div>
+    </div>
+
+    <!-- Recent History -->
+    <div class="card fade-in" style="margin-top:16px">
+      <div class="card-title"><span class="dot dot-blue"></span>直近の記録 (最新20件)</div>
+      <div class="history-scroll">
+        <table class="history-table" id="historyTable">
+          <thead>
+            <tr>
+              <th>日時</th>
+              <th>Gold</th>
+              <th>Silver</th>
+              <th>Ratio</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Trading Plans -->
+    <h2 class="section-header fade-in"><span class="dot dot-green"></span>トレーディングプラン</h2>
+    <p class="section-sub">シナリオ別エントリー・ターゲット・ストップ</p>
+
+    <div class="tabs fade-in">
+      <div class="tab active" onclick="switchTab('gold-plan')">🥇 Gold</div>
+      <div class="tab" onclick="switchTab('silver-plan')">🥈 Silver</div>
+      <div class="tab" onclick="switchTab('ratio-plan')">📊 Ratio</div>
+    </div>
+
+    <!-- Gold Plan -->
+    <div class="tab-content active" id="gold-plan">
+      <div class="scenario short-s">
+        <div class="scenario-title"><span class="scenario-tag tag-main" style="background:var(--red)">メイン</span> ショート —
+          Rising Wedge 下方ブレイク ✅</div>
+        <div class="entry-box" style="border-left-color:var(--red)">
+          ✅ エントリー条件 <strong>$4,938</strong> 下方ブレイク → <strong style="color:var(--green)">達成済み</strong><br>
+          📍 現在価格: <strong id="goldPlanPrice">$4,883</strong>
+        </div>
+        <div class="tp-sl-grid">
+          <div class="tp-item">TP1: $4,822（キーサポート）</div>
+          <div class="sl-item">SL: $5,080（Wedge上限）</div>
+          <div class="tp-item">TP2: $4,761（Wedgeターゲット）</div>
+          <div class="tp-item">TP3: $4,500（深い調整）</div>
+        </div>
+        <div class="rr-badge">サイズ: リスク資金 1-1.5%</div>
+      </div>
+      <div class="scenario long-s" style="opacity:.6">
+        <div class="scenario-title"><span class="scenario-tag tag-sub">保留</span> ロング — 反発確認待ち</div>
+        <div class="entry-box">
+          ⏸️ $4,940 回復 or $4,808-4,822 での強い反発が条件
+        </div>
+        <div class="tp-sl-grid">
+          <div class="tp-item">TP1: $4,940（50日SMA）</div>
+          <div class="sl-item">SL: $4,740</div>
+          <div class="tp-item">TP2: $5,050</div>
+          <div class="tp-item">TP3: $5,200</div>
+        </div>
+        <div class="rr-badge">サイズ: リスク資金 1%（最小限）</div>
+      </div>
+    </div>
+
+    <!-- Silver Plan -->
+    <div class="tab-content" id="silver-plan">
+      <div class="scenario short-s">
+        <div class="scenario-title"><span class="scenario-tag tag-main" style="background:var(--red)">メイン</span> ショート —
+          $74サポート割れ ⚠️</div>
+        <div class="entry-box" style="border-left-color:var(--red)">
+          ⚠️ エントリー条件: <strong>$74.00</strong> 日足終値下方ブレイク<br>
+          📍 現在: <strong id="silverPlanPrice">$73.49</strong>
+        </div>
+        <div class="tp-sl-grid">
+          <div class="tp-item">TP1: $70.00（心理的サポート）</div>
+          <div class="sl-item">SL: $79.50（TL上抜け）</div>
+          <div class="tp-item">TP2: $64.06（買いゾーン）</div>
+          <div class="tp-item">TP3: $55.00（200EMA）</div>
+        </div>
+        <div class="rr-badge">サイズ: リスク資金 1%（最小限）</div>
+      </div>
+      <div class="scenario long-s" style="opacity:.6">
+        <div class="scenario-title"><span class="scenario-tag tag-sub">保留</span> ロング — $70反発 or $79.42ブレイク</div>
+        <div class="entry-box">
+          💡 $70.00 心理的レベルでの反発確認 → カウンターロング
+        </div>
+        <div class="tp-sl-grid">
+          <div class="tp-item">TP1: $74.00</div>
+          <div class="sl-item">SL: $67.00</div>
+          <div class="tp-item">TP2: $79.42</div>
+          <div class="tp-item">TP3: $85.00</div>
+        </div>
+        <div class="rr-badge">R:R 1:3.1 ｜ 条件: 強い反発パターン必須</div>
+      </div>
+    </div>
+
+    <!-- Ratio Trade -->
+    <div class="tab-content" id="ratio-plan">
+      <div class="card" style="border-color:rgba(68,138,255,.2)">
+        <div class="card-title"><span class="dot dot-blue"></span>Gold/Silver Ratio Compression</div>
+        <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:14px">
+          <div>
+            <div class="stat-label">現在比率</div>
+            <div style="font-size:1.8rem;font-weight:800;color:var(--blue)" id="ratioPlanValue">66.4:1</div>
+          </div>
+          <div style="font-size:1.6rem;color:var(--text3)">→</div>
+          <div>
+            <div class="stat-label">ターゲット</div>
+            <div style="font-size:1.8rem;font-weight:800;color:var(--green)">50-55:1</div>
+          </div>
+        </div>
+        <div class="entry-box">
+          📊 戦略: <strong>Long Silver / Short Gold</strong>（ペアトレード）<br>
+          📌 条件: Ratio 70:1 以上に拡大した場合にエントリー
+        </div>
+      </div>
+    </div>
+
+    <!-- Risk Management -->
+    <h2 class="section-header fade-in"><span class="dot dot-red"></span>リスク管理</h2>
+    <p class="section-sub">共通ルールと監視指標</p>
+    <div class="grid grid-2 fade-in">
+      <div class="card">
+        <div class="card-title"><span class="dot dot-red"></span>リスクルール</div>
+        <ul class="risk-list">
+          <li><span class="icon">🛡️</span>最大ポートフォリオリスク: <strong>5%以下</strong></li>
+          <li><span class="icon">🔗</span>Gold/Silver 高相関 → 同方向サイズ合計に注意</li>
+          <li><span class="icon">⚡</span>Silver 1日20-27%変動実績 → <strong>ATRベースSL</strong></li>
+          <li><span class="icon">📅</span>FOMC (3月) → ポジション縮小検討</li>
+          <li><span class="icon">🔥</span>Powell後任人事 → 最大の変動要因</li>
+          <li><span class="icon">💰</span>追証が発生しないレバレッジ設定</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot dot-blue"></span>監視指標</div>
+        <div class="monitor-grid">
+          <div class="monitor-item"><span class="monitor-icon">📈</span>米10年債利回り</div>
+          <div class="monitor-item"><span class="monitor-icon">💵</span>DXY</div>
+          <div class="monitor-item"><span class="monitor-icon">😱</span>VIX</div>
+          <div class="monitor-item"><span class="monitor-icon">🏦</span>GLD/SLV ETF</div>
+          <div class="monitor-item"><span class="monitor-icon">📊</span>COTレポート</div>
+          <div class="monitor-item"><span class="monitor-icon">🌏</span>中国/インド需要</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Analyst Forecasts -->
+    <h2 class="section-header fade-in"><span class="dot dot-gold"></span>アナリスト予測 2026</h2>
+    <p class="section-sub">主要投資銀行の価格予測</p>
+    <div class="grid grid-2 fade-in">
+      <div class="card">
+        <div class="card-title"><span class="dot dot-gold"></span>Gold 予測</div>
+        <table class="analyst-table">
+          <thead>
+            <tr>
+              <th>ソース</th>
+              <th>予測</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>J.P. Morgan</td>
+              <td>Q4平均 $5,055 / 2027末 $5,400</td>
+            </tr>
+            <tr>
+              <td>ANZ</td>
+              <td>Q2 $5,800</td>
+            </tr>
+            <tr>
+              <td>コンセンサス</td>
+              <td>2026年末 $5,515</td>
+            </tr>
+            <tr>
+              <td>LBMA Survey</td>
+              <td>$3,450 — $7,150</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="margin-top:12px">
+          <div class="range-labels"><span>$3,450</span><span id="goldRangeNow">現在 --</span><span>$7,150</span></div>
+          <div class="range-bar">
+            <div class="range-fill range-gold" id="goldRangeBar" style="left:0;width:39%"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot dot-silver"></span>Silver 予測</div>
+        <table class="analyst-table">
+          <thead>
+            <tr>
+              <th>ソース</th>
+              <th>予測</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Goldman Sachs</td>
+              <td>平均 $85-100</td>
+            </tr>
+            <tr>
+              <td>Citi</td>
+              <td>2H 2026 目標 $110</td>
+            </tr>
+            <tr>
+              <td>Bank of America</td>
+              <td>$135-$309</td>
+            </tr>
+            <tr>
+              <td>LBMA Survey</td>
+              <td>$42 — $165</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="margin-top:12px">
+          <div class="range-labels"><span>$42</span><span id="silverRangeNow">現在 --</span><span>$165</span></div>
+          <div class="range-bar">
+            <div class="range-fill range-silver" id="silverRangeBar" style="left:0;width:26%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      ⚠️ この文書は情報提供のみを目的としており、投資助言ではありません。<br>
+      <span id="footerInfo">API: gold-api.com ｜ GitHub Pages</span>
+    </div>
+  </div>
+
+  <script>
+    // ===== CONFIG =====
+    const API_BASE = 'https://api.gold-api.com/price';
+    const STORAGE_KEY = 'gs_price_history';
+    const MAX_RECORDS = 10000;
+
+    // ===== STATE =====
+    let goldChart = null;
+    let silverChart = null;
+
+    // ===== API FETCH =====
+    async function fetchPrices() {
+      const btn = document.getElementById('refreshBtn');
+      const status = document.getElementById('statusBar');
+      btn.classList.add('loading');
+      status.className = 'status-bar';
+      status.textContent = '⏳ 価格データを取得中...';
+
+      try {
+        const [goldRes, silverRes] = await Promise.all([
+          fetch(API_BASE + '/XAU').then(r => { if (!r.ok) throw new Error('Gold API error'); return r.json(); }),
+          fetch(API_BASE + '/XAG').then(r => { if (!r.ok) throw new Error('Silver API error'); return r.json(); })
+        ]);
+
+        const now = new Date();
+        const hist = getHistory();
+        const prev = hist.length > 0 ? hist[hist.length - 1] : null;
+
+        // Calculate changes from previous record
+        const goldCh = prev ? +(goldRes.price - prev.gold_price).toFixed(2) : null;
+        const goldChp = prev && prev.gold_price ? +((goldCh / prev.gold_price) * 100).toFixed(2) : null;
+        const silverCh = prev ? +(silverRes.price - prev.silver_price).toFixed(4) : null;
+        const silverChp = prev && prev.silver_price ? +((silverCh / prev.silver_price) * 100).toFixed(2) : null;
+
+        const record = {
+          timestamp: now.toISOString(),
+          gold_price: goldRes.price,
+          gold_ch: goldCh,
+          gold_chp: goldChp,
+          gold_ask: goldRes.price,
+          gold_bid: goldRes.price,
+          silver_price: silverRes.price,
+          silver_ch: silverCh,
+          silver_chp: silverChp,
+          silver_ask: silverRes.price,
+          silver_bid: silverRes.price,
+          gs_ratio: silverRes.price > 0 ? +(goldRes.price / silverRes.price).toFixed(2) : null,
+          api_updated: goldRes.updatedAt || null
+        };
+
+        // Save
+        saveRecord(record);
+
+        // Update UI
+        updatePriceCards(record);
+        updateCharts();
+        updateHistory();
+        updateStats();
+        updatePlanPrices(record);
+
+        status.className = 'status-bar success';
+        status.textContent = '✅ 更新完了 — ' + formatTime(now);
+      } catch (err) {
+        console.error('Fetch error:', err);
+        status.className = 'status-bar error';
+        status.textContent = '❌ 取得失敗: ' + err.message + ' — 最終データを表示中';
+        // Show last saved data
+        const hist = getHistory();
+        if (hist.length > 0) {
+          updatePriceCards(hist[hist.length - 1]);
+          updatePlanPrices(hist[hist.length - 1]);
+        }
+      } finally {
+        btn.classList.remove('loading');
+      }
+    }
+
+    // ===== STORAGE =====
+    function getHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      } catch { return []; }
+    }
+
+    function saveRecord(record) {
+      const hist = getHistory();
+      hist.push(record);
+      // Trim to max
+      while (hist.length > MAX_RECORDS) hist.shift();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(hist));
+    }
+
+    // ===== UI UPDATES =====
+    function updatePriceCards(record) {
+      const gp = record.gold_price;
+      const sp = record.silver_price;
+      const ratio = record.gs_ratio || (sp > 0 ? (gp / sp).toFixed(2) : '--');
+
+      document.getElementById('goldPrice').textContent = '$' + fmtNum(gp);
+      document.getElementById('silverPrice').textContent = '$' + fmtNum(sp, 2);
+      document.getElementById('ratioValue').textContent = ratio + ':1';
+
+      // Gold change
+      const gc = record.gold_ch;
+      const gcp = record.gold_chp;
+      const goldChangeEl = document.getElementById('goldChange');
+      if (gc !== null && gc !== undefined) {
+        const up = gc >= 0;
+        goldChangeEl.className = 'price-change ' + (up ? 'up' : 'down');
+        goldChangeEl.textContent = (up ? '▲' : '▼') + ' ' + (up ? '+' : '') + fmtNum(gc) + ' (' + (up ? '+' : '') + (gcp || 0).toFixed(2) + '%)';
+      }
+
+      // Silver change
+      const sc = record.silver_ch;
+      const scp = record.silver_chp;
+      const silverChangeEl = document.getElementById('silverChange');
+      if (sc !== null && sc !== undefined) {
+        const up = sc >= 0;
+        silverChangeEl.className = 'price-change ' + (up ? 'up' : 'down');
+        silverChangeEl.textContent = (up ? '▲' : '▼') + ' ' + (up ? '+' : '') + fmtNum(sc, 2) + ' (' + (up ? '+' : '') + (scp || 0).toFixed(2) + '%)';
+      }
+
+      // Subs
+      document.getElementById('goldSub').textContent = '最終更新: ' + formatTime(new Date(record.timestamp));
+      document.getElementById('silverSub').textContent = '最終更新: ' + formatTime(new Date(record.timestamp));
+      document.getElementById('ratioSub').textContent = '平均 60-70:1';
+
+      // Header date
+      document.getElementById('headerDate').textContent = formatDate(new Date(record.timestamp)) + ' ｜ Real-time Dashboard';
+
+      // Range bars
+      document.getElementById('goldRangeNow').textContent = '現在 $' + fmtNum(gp);
+      const goldPct = Math.min(Math.max(((gp - 3450) / (7150 - 3450)) * 100, 2), 98);
+      document.getElementById('goldRangeBar').style.width = goldPct + '%';
+
+      document.getElementById('silverRangeNow').textContent = '現在 $' + fmtNum(sp, 2);
+      const silverPct = Math.min(Math.max(((sp - 42) / (165 - 42)) * 100, 2), 98);
+      document.getElementById('silverRangeBar').style.width = silverPct + '%';
+
+      // Ratio plan
+      document.getElementById('ratioPlanValue').textContent = ratio + ':1';
+    }
+
+    function updatePlanPrices(record) {
+      document.getElementById('goldPlanPrice').textContent = '$' + fmtNum(record.gold_price);
+      document.getElementById('silverPlanPrice').textContent = '$' + fmtNum(record.silver_price, 2);
+    }
+
+    function updateStats() {
+      const hist = getHistory();
+      document.getElementById('statCount').textContent = hist.length;
+      document.getElementById('dataCount').textContent = '(' + hist.length + '件)';
+
+      if (hist.length === 0) return;
+
+      const goldPrices = hist.map(r => r.gold_price).filter(Boolean);
+      const silverPrices = hist.map(r => r.silver_price).filter(Boolean);
+      const ratios = hist.map(r => r.gs_ratio).filter(Boolean);
+
+      document.getElementById('statGoldHigh').textContent = '$' + fmtNum(Math.max(...goldPrices));
+      document.getElementById('statGoldLow').textContent = '$' + fmtNum(Math.min(...goldPrices));
+      document.getElementById('statSilverHigh').textContent = '$' + fmtNum(Math.max(...silverPrices), 2);
+      document.getElementById('statSilverLow').textContent = '$' + fmtNum(Math.min(...silverPrices), 2);
+      if (ratios.length) document.getElementById('statRatioAvg').textContent = (ratios.reduce((a, b) => a + b, 0) / ratios.length).toFixed(1) + ':1';
+    }
+
+    function updateHistory() {
+      const hist = getHistory();
+      const body = document.getElementById('historyBody');
+      const recent = hist.slice(-20).reverse();
+      body.innerHTML = recent.map(r => {
+        const gc = r.gold_ch;
+        const sc = r.silver_ch;
+        const gcColor = gc >= 0 ? 'var(--green)' : 'var(--red)';
+        const scColor = sc >= 0 ? 'var(--green)' : 'var(--red)';
+        return '<tr>' +
+          '<td>' + formatTime(new Date(r.timestamp)) + '</td>' +
+          '<td>$' + fmtNum(r.gold_price) + (gc !== null ? ' <span style="color:' + gcColor + ';font-size:.7rem">(' + (gc >= 0 ? '+' : '') + fmtNum(gc) + ')</span>' : '') + '</td>' +
+          '<td>$' + fmtNum(r.silver_price, 2) + (sc !== null ? ' <span style="color:' + scColor + ';font-size:.7rem">(' + (sc >= 0 ? '+' : '') + fmtNum(sc, 2) + ')</span>' : '') + '</td>' +
+          '<td>' + (r.gs_ratio || '--') + ':1</td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    // ===== CHARTS =====
+    function updateCharts() {
+      const hist = getHistory();
+      if (hist.length === 0) return;
+
+      const labels = hist.map(r => formatShort(new Date(r.timestamp)));
+      const goldData = hist.map(r => r.gold_price);
+      const silverData = hist.map(r => r.silver_price);
+
+      // Show max 100 points for performance
+      const maxPts = 100;
+      const step = Math.max(1, Math.floor(hist.length / maxPts));
+      const filtLabels = labels.filter((_, i) => i % step === 0 || i === labels.length - 1);
+      const filtGold = goldData.filter((_, i) => i % step === 0 || i === goldData.length - 1);
+      const filtSilver = silverData.filter((_, i) => i % step === 0 || i === silverData.length - 1);
+
+      const chartOpts = {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: 'rgba(10,10,15,.9)',
+            borderWidth: 1, padding: 8, cornerRadius: 8,
+            titleFont: { weight: 600 }, bodyFont: { weight: 500 },
+          }
+        },
+        scales: {
+          y: { grid: { color: 'rgba(255,255,255,.03)' } },
+          x: { grid: { display: false }, ticks: { maxTicksLimit: 8, maxRotation: 0 } }
+        },
+        elements: { point: { radius: filtGold.length > 20 ? 0 : 3 }, line: { tension: .3 } }
+      };
+
+      // Gold chart
+      if (goldChart) goldChart.destroy();
+      goldChart = new Chart(document.getElementById('goldHistChart'), {
+        type: 'line',
+        data: {
+          labels: filtLabels,
+          datasets: [{
+            label: 'Gold', data: filtGold,
+            borderColor: '#ffd700', backgroundColor: 'rgba(255,215,0,.1)',
+            fill: true, borderWidth: 2,
+          }]
+        },
+        options: { ...chartOpts, plugins: { ...chartOpts.plugins, tooltip: { ...chartOpts.plugins.tooltip, borderColor: 'rgba(255,215,0,.3)', callbacks: { label: ctx => '$' + fmtNum(ctx.raw) } } } }
+      });
+
+      // Silver chart
+      if (silverChart) silverChart.destroy();
+      silverChart = new Chart(document.getElementById('silverHistChart'), {
+        type: 'line',
+        data: {
+          labels: filtLabels,
+          datasets: [{
+            label: 'Silver', data: filtSilver,
+            borderColor: '#c0c0c0', backgroundColor: 'rgba(192,192,192,.1)',
+            fill: true, borderWidth: 2,
+          }]
+        },
+        options: { ...chartOpts, plugins: { ...chartOpts.plugins, tooltip: { ...chartOpts.plugins.tooltip, borderColor: 'rgba(192,192,192,.3)', callbacks: { label: ctx => '$' + fmtNum(ctx.raw, 2) } } } }
+      });
+    }
+
+    // ===== EXPORT =====
+    function exportCSV() {
+      const hist = getHistory();
+      if (hist.length === 0) { alert('データがありません'); return; }
+
+      const headers = 'timestamp,gold_price,gold_bid,gold_ask,gold_change,gold_change_pct,silver_price,silver_bid,silver_ask,silver_change,silver_change_pct,gs_ratio';
+      const rows = hist.map(r =>
+        [r.timestamp, r.gold_price, r.gold_bid, r.gold_ask, r.gold_ch, r.gold_chp, r.silver_price, r.silver_bid, r.silver_ask, r.silver_ch, r.silver_chp, r.gs_ratio].join(',')
+      );
+      const csv = headers + '\n' + rows.join('\n');
+      downloadFile(csv, 'gold_silver_history_' + dateStr() + '.csv', 'text/csv');
+      document.getElementById('statusBar').textContent = '📥 CSV (' + hist.length + '件) をダウンロードしました';
+    }
+
+    function exportJSON() {
+      const hist = getHistory();
+      if (hist.length === 0) { alert('データがありません'); return; }
+
+      const json = JSON.stringify(hist, null, 2);
+      downloadFile(json, 'gold_silver_history_' + dateStr() + '.json', 'application/json');
+      document.getElementById('statusBar').textContent = '📥 JSON (' + hist.length + '件) をダウンロードしました';
+    }
+
+    function downloadFile(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function confirmClear() {
+      if (confirm('蓄積データをすべて消去しますか？\n(' + getHistory().length + '件のデータがあります)')) {
+        localStorage.removeItem(STORAGE_KEY);
+        updateCharts(); updateHistory(); updateStats();
+        document.getElementById('statusBar').textContent = '🗑️ データを消去しました';
+      }
+    }
+
+    // ===== TAB =====
+    function switchTab(id) {
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      event.target.classList.add('active');
+    }
+
+    // ===== HELPERS =====
+    function fmtNum(n, decimals) {
+      if (n === null || n === undefined || isNaN(n)) return '--';
+      const d = decimals !== undefined ? decimals : (Math.abs(n) >= 100 ? 0 : 2);
+      return Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    }
+
+    function formatTime(d) {
+      return d.toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function formatDate(d) {
+      const days = ['日', '月', '火', '水', '木', '金', '土'];
+      return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日（' + days[d.getDay()] + '）';
+    }
+
+    function formatShort(d) {
+      return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+
+    function dateStr() {
+      const d = new Date();
+      return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+    }
+
+    // ===== INIT =====
+    Chart.defaults.color = '#9999aa';
+    Chart.defaults.borderColor = 'rgba(255,255,255,.04)';
+    Chart.defaults.font.family = 'Inter';
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // Load existing data
+      const hist = getHistory();
+      if (hist.length > 0) {
+        updatePriceCards(hist[hist.length - 1]);
+        updatePlanPrices(hist[hist.length - 1]);
+        document.getElementById('statusBar').textContent = '📊 前回のデータを表示中 (' + hist.length + '件蓄積)';
+      }
+      updateCharts();
+      updateHistory();
+      updateStats();
+
+      // Auto-fetch on load
+      fetchPrices();
+
+      // Scroll animations
+      const obs = new IntersectionObserver(entries => {
+        entries.forEach(e => {
+          if (e.isIntersecting) { e.target.style.opacity = '1'; e.target.style.transform = 'translateY(0)' }
+        });
+      }, { threshold: .1 });
+      document.querySelectorAll('.fade-in').forEach(el => {
+        el.style.opacity = '0'; el.style.transform = 'translateY(20px)';
+        el.style.transition = 'opacity .6s ease, transform .6s ease';
+        obs.observe(el);
+      });
+    });
+
+    // Register Service Worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => { });
+    }
+  </script>
+</body>
+
+</html>
